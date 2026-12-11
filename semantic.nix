@@ -1,12 +1,26 @@
 { pointyLib, pointy-lang }:
-{ pkgs, source, templates }:
+{ cfg, templates }:
 let
+  inherit (cfg) pkgs;
   system = "x86_64-linux";
   lang = pointy-lang.lib.forSystem { inherit system pkgs; };
   extensions = pointy-lang.pointyExtensions.${system};
+  source =
+    assert cfg ? source != cfg ? program
+      || throw "pointy.nix: specify exactly one of source or program";
+    cfg.source or (lang.program cfg.program.name (self:
+      let
+        declarations = owner:
+          if owner ? declarations then owner.declarations lang self else [ ];
+        declare = template:
+          let inherit (template) contract;
+          in declarations contract ++ [ { ${contract.name} = contract.interface lang self; } ];
+      in
+      declarations cfg.program ++ builtins.concatMap declare (builtins.attrValues templates)
+    )).entry;
   document = lang.schema { entry = source; inherit extensions; };
   interfaces = (lang.readSchema document).interfaces;
-  metas = pointyLib.templateMeta { inherit templates; inherit interfaces; };
+  metas = pointyLib.templateMeta { inherit templates interfaces; embedded = cfg ? program; };
   certify = lang.certifier { entry = source; inherit extensions; };
   applicationsCheck =
     { applications, steps }:
@@ -17,5 +31,5 @@ let
     };
 in
 {
-  inherit metas certify applicationsCheck;
+  inherit source metas certify applicationsCheck;
 }

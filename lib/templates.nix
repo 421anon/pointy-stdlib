@@ -10,12 +10,14 @@ let
 in
 {
   templateMeta =
-    { templates, interfaces }:
+    { templates, interfaces, embedded }:
     builtins.mapAttrs (
       name: template:
       let
         contract = template.contract or (throw "pointy.template `${name}': contract missing");
-        interface = contract.interface or (throw "pointy.template `${name}': contract.interface missing");
+        interface =
+          if embedded then contract.name or (throw "pointy.template `${name}': contract.name missing")
+          else contract.interface or (throw "pointy.template `${name}': contract.interface missing");
         iface = interfaces.${interface} or (throw "pointy.template `${name}': interface `${interface}' is not declared by the core schema");
         kind = template.pointy.type;
         specialArgs =

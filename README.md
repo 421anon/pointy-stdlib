@@ -15,9 +15,30 @@ pointy-stdlib.lib.mkFlake { inherit inputs; }
 { inputs, ... }:
 {
   pkgs = inputs.nixpkgs.legacyPackages.x86_64-linux;
-  source = ./main.pointy;
+  program.name = "example";
 }
 ```
+
+In this mode each template declares its own interface, for example:
+
+```nix
+contract = {
+  name = "Report";
+  interface = p: self: with p; struct {
+    params = [ (param "input" (fulfill self.Dataset)) (param "limit" Nat) ];
+    result = directory [ (bind "report" "/report.csv") ];
+    where = { report, limit, ... }: le (size report) limit;
+  };
+};
+```
+
+`p` is the Pointy Nix language and `self` references the assembled program,
+including interfaces from other templates. `program.declarations` (shared)
+and `contract.declarations` (template-specific) are optional `p: self: [ ... ]`
+functions returning imports and named declarations. Template filenames
+determine declaration order, not interface names. For a file-based program,
+set `source = ./main.pointy;` instead of `program` and use the declared
+interface name as `contract.interface`.
 
 `mkFlake` copies `flake.nix`, `pointy.nix`, `templates/`, `packages/` and `main.pointy` into one store path — the global source — and imports `pointy.nix` from that copy, so every relative path a repository configures resolves inside it. The step definitions (`steps/`), the projects, the presets and the step source directories are read from the repository itself, one store path per step.
 

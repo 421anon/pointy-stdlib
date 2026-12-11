@@ -28,7 +28,7 @@
         { lib, pointyRepo, ... }:
         let
           inherit (pointyRepo) src globalSrc cfg rev;
-          inherit (cfg) pkgs source;
+          inherit (cfg) pkgs;
 
           loadIfPresent = dir: if builtins.pathExists dir then pointyLib.loadDir dir else { };
 
@@ -36,7 +36,7 @@
           presets = loadIfPresent (src + "/presets");
           projects = loadIfPresent (src + "/projects");
 
-          kernel = semantic { inherit pkgs source templates; };
+          kernel = semantic { inherit cfg templates; };
           inherit (kernel) metas certify applicationsCheck;
 
           stepIds = map (name: lib.removeSuffix ".nix" name) (
