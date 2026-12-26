@@ -110,25 +110,37 @@
           && (first.key < second.key || (first.key == second.key && first.id < second.id))
         );
 
-      effectiveChildren =
-        pid:
-        if !(projectsById ? ${pid}) then
-          [ ]
-        else
-          let
-            deduped = builtins.foldl' (
-              acc: child:
-              let key = refKey child; in
-              if acc.seen ? ${key} then
-                acc
-              else
-                {
-                  seen = acc.seen // { ${key} = true; };
-                  out = acc.out ++ [ child ];
-                }
-            ) { seen = { }; out = [ ]; } (projectsById.${pid}.children or [ ]);
-          in
-          builtins.sort entryLess deduped.out;
+      effectiveChildren = pid: childrenByPid.${pid} or [ ];
+
+      stepSets = builtins.mapAttrs (
+        pid: children:
+        builtins.listToAttrs (
+          builtins.map (
+            child: {
+              name = builtins.toString (innerOf child).id;
+              value = true;
+            }
+          ) (builtins.filter isStepChild children)
+        )
+      ) childrenByPid;
+
+      childrenByPid = builtins.mapAttrs (
+        pid: _:
+        let
+          deduped = builtins.foldl' (
+            acc: child:
+            let key = refKey child; in
+            if acc.seen ? ${key} then
+              acc
+            else
+              {
+                seen = acc.seen // { ${key} = true; };
+                out = acc.out ++ [ child ];
+              }
+          ) { seen = { }; out = [ ]; } (projectsById.${pid}.children or [ ]);
+        in
+        builtins.sort entryLess deduped.out
+      ) projectsById;
 
       childFolder =
         pid: childId:
@@ -151,10 +163,7 @@
       holdsStep =
         path: stepId:
         let pid = folderAt path; in
-        pid != null
-        && builtins.any (
-          child: isStepChild child && builtins.toString (innerOf child).id == builtins.toString stepId
-        ) (effectiveChildren pid);
+        pid != null && (stepSets.${pid} or { }) ? ${builtins.toString stepId};
 
       roots =
         let
